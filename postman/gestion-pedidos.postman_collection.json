@@ -1,0 +1,76 @@
+{
+  "info": {
+    "name": "Sistema de gestión de pedidos",
+    "description": "Ejemplos de los endpoints de productos y pedidos. Ejecute las solicitudes en orden.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "productoA", "value": "" },
+    { "key": "productoB", "value": "" },
+    { "key": "pedidoId", "value": "" },
+    { "key": "codigoVerificacion", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Productos",
+      "item": [
+        {
+          "name": "Crear producto A",
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"nombre\": \"Teclado\",\n  \"descripcion\": \"Teclado mecánico\",\n  \"stock\": 10\n}" }, "url": "{{baseUrl}}/api/productos" },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('Producto A creado', () => pm.response.to.have.status(201));", "pm.collectionVariables.set('productoA', pm.response.json().id);"] } }]
+        },
+        {
+          "name": "Crear producto B",
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"nombre\": \"Mouse\",\n  \"descripcion\": \"Mouse inalámbrico\",\n  \"stock\": 5\n}" }, "url": "{{baseUrl}}/api/productos" },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('Producto B creado', () => pm.response.to.have.status(201));", "pm.collectionVariables.set('productoB', pm.response.json().id);"] } }]
+        },
+        { "name": "Listar productos", "request": { "method": "GET", "url": "{{baseUrl}}/api/productos" } },
+        { "name": "Consultar producto A", "request": { "method": "GET", "url": "{{baseUrl}}/api/productos/{{productoA}}" } }
+      ]
+    },
+    {
+      "name": "Pedidos (ejecutar en orden)",
+      "item": [
+        {
+          "name": "Crear pedido con varios productos",
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"nombreCliente\": \"Ana Pérez\",\n  \"productos\": [\n    { \"productoId\": {{productoA}}, \"cantidad\": 2 },\n    { \"productoId\": {{productoB}}, \"cantidad\": 1 }\n  ]\n}" }, "url": "{{baseUrl}}/api/pedidos" },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('Pedido creado', () => pm.response.to.have.status(201));", "const body = pm.response.json();", "pm.collectionVariables.set('pedidoId', body.pedido.id);", "pm.collectionVariables.set('codigoVerificacion', body.codigoVerificacion);"] } }]
+        },
+        {
+          "name": "Rechazar otro pendiente para Ana",
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"nombreCliente\": \"Ana Pérez\",\n  \"productos\": [{ \"productoId\": {{productoA}}, \"cantidad\": 1 }]\n}" }, "url": "{{baseUrl}}/api/pedidos" },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('Conflicto por pedido pendiente', () => pm.response.to.have.status(409));"] } }]
+        },
+        {
+          "name": "Rechazar stock insuficiente",
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"nombreCliente\": \"Luis\",\n  \"productos\": [{ \"productoId\": {{productoB}}, \"cantidad\": 999 }]\n}" }, "url": "{{baseUrl}}/api/pedidos" },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('Stock insuficiente', () => pm.response.to.have.status(400));"] } }]
+        },
+        {
+          "name": "Rechazar producto inexistente",
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"nombreCliente\": \"Luis\",\n  \"productos\": [{ \"productoId\": 999999, \"cantidad\": 1 }]\n}" }, "url": "{{baseUrl}}/api/pedidos" },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('Producto no encontrado', () => pm.response.to.have.status(404));"] } }]
+        },
+        { "name": "Listar pedidos", "request": { "method": "GET", "url": "{{baseUrl}}/api/pedidos" } },
+        { "name": "Consultar pedido", "request": { "method": "GET", "url": "{{baseUrl}}/api/pedidos/{{pedidoId}}" } },
+        {
+          "name": "Rechazar recepción antes del envío",
+          "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"codigoVerificacion\": \"{{codigoVerificacion}}\"\n}" }, "url": "{{baseUrl}}/api/pedidos/{{pedidoId}}/recibir" },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('No recibe pedido pendiente', () => pm.response.to.have.status(409));"] } }]
+        },
+        { "name": "Enviar pedido", "request": { "method": "PUT", "url": "{{baseUrl}}/api/pedidos/{{pedidoId}}/enviar" } },
+        {
+          "name": "Rechazar código incorrecto",
+          "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"codigoVerificacion\": \"codigo-incorrecto\"\n}" }, "url": "{{baseUrl}}/api/pedidos/{{pedidoId}}/recibir" },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('Código incorrecto', () => pm.response.to.have.status(400));"] } }]
+        },
+        {
+          "name": "Recibir con código correcto",
+          "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"codigoVerificacion\": \"{{codigoVerificacion}}\"\n}" }, "url": "{{baseUrl}}/api/pedidos/{{pedidoId}}/recibir" },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('Pedido recibido', () => pm.response.to.have.status(200));", "pm.test('Estado RECIBIDO', () => pm.expect(pm.response.json().estado).to.eql('RECIBIDO'));"] } }]
+        }
+      ]
+    }
+  ]
+}
